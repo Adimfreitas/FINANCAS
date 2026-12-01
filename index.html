@@ -76,6 +76,12 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
 .toast{position:fixed;left:16px;right:16px;max-width:488px;margin:0 auto;bottom:calc(92px + env(safe-area-inset-bottom,0px));background:var(--ink);color:var(--bg);border-radius:14px;padding:12px 16px;display:none;justify-content:space-between;align-items:center;z-index:30}
 .toast.on{display:flex}
 .toast button{border:0;background:none;color:inherit;font-weight:700;text-decoration:underline}
+.accs{display:flex;gap:8px;overflow-x:auto;margin-bottom:12px;padding-bottom:2px}
+.accs button{flex:none;border:1px solid var(--line);background:var(--card);border-radius:20px;padding:8px 16px;font-weight:600;color:var(--mute)}
+.accs button[aria-pressed=true]{background:var(--brand);color:var(--onbrand);border-color:var(--brand)}
+.rep{display:flex;align-items:center;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;width:100%;background:var(--bg);text-align:left}
+.rep[aria-pressed=true]{border-color:var(--in);box-shadow:inset 0 0 0 1px var(--in)}
+.rep small{display:block;color:var(--mute)}
 :focus-visible{outline:3px solid var(--in);outline-offset:2px}
 </style>
 </head>
@@ -85,6 +91,7 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
     <h1>Finanças</h1>
     <button class="ib" id="eye" aria-label="Ocultar valores">👁</button>
   </div>
+  <div class="accs" id="accs"></div>
   <div class="nav">
     <button class="ib" id="prev" aria-label="Mês anterior">‹</button>
     <b id="mes"></b>
@@ -108,6 +115,9 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
   </div>
   <div id="lista"></div>
 
+  <h2>Contas fixas (todo mês)</h2>
+  <div class="card" id="fixas"></div>
+
   <div class="tools">
     <button id="exp">Salvar backup</button>
     <button id="imp">Restaurar backup</button>
@@ -129,10 +139,13 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
     <input id="valor" type="text" inputmode="decimal" placeholder="R$ 0,00" autocomplete="off">
     <label>Categoria</label>
     <div class="chips" id="chips"></div>
+    <label>Conta</label>
+    <div class="chips" id="cchips"></div>
     <label for="data">Data</label>
     <input id="data" type="date">
     <label for="desc">Descrição (opcional)</label>
     <input id="desc" type="text" placeholder="Ex.: mercado, aluguel, vídeo da empresa" autocomplete="off">
+    <button class="rep" id="rep" type="button" aria-pressed="false"><span>🔁 Repetir todo mês<small>Para aluguel, internet, parcelas…</small></span></button>
     <button class="save" id="save">Salvar</button>
     <button class="del" id="del">Excluir lançamento</button>
   </div>
@@ -140,10 +153,12 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
 <div class="toast" id="toast"><span>Lançamento excluído</span><button id="undo">Desfazer</button></div>
 
 <script>
-var K='financas-v1',KH='financas-hide',tx=[],hide=false,tipo='saida',selCat='',editId=null,filt='tudo',removed=null,tt=null;
+var K='financas-v1',KH='financas-hide',tx=[],hide=false,tipo='saida',selCat='',editId=null,filt='tudo',removed=null,tt=null,KF='financas-fixas',KA='financas-contas',fixas=[],contas=['Pessoal','Empresa'],vconta='Todas',selConta='Pessoal',repeat=false;
 try{tx=JSON.parse(localStorage.getItem(K))||[]}catch(e){tx=[]}
 try{hide=localStorage.getItem(KH)==='1'}catch(e){}
-function save(){try{localStorage.setItem(K,JSON.stringify(tx))}catch(e){}}
+try{fixas=JSON.parse(localStorage.getItem(KF))||[]}catch(e){fixas=[]}
+try{contas=JSON.parse(localStorage.getItem(KA))||contas}catch(e){}
+function save(){try{localStorage.setItem(K,JSON.stringify(tx));localStorage.setItem(KF,JSON.stringify(fixas));localStorage.setItem(KA,JSON.stringify(contas))}catch(e){}}
 var CATS={
   saida:[['Moradia','🏠','#5B8DEF'],['Alimentação','🍽️','#F59E0B'],['Transporte','🚗','#8B5CF6'],['Contas','💡','#14B8A6'],['Saúde','🩺','#EF4444'],['Lazer','🎉','#EC4899'],['Outros','📦','#94A3B8']],
   entrada:[['Salário','💼','#16795A'],['Serviços','🎬','#0EA5E9'],['Outros','💰','#94A3B8']]
@@ -163,10 +178,11 @@ function dayLabel(s){
 }
 
 function render(){
+  ensureFixas();renderAccs();renderFixas();
   $('eye').textContent=hide?'🙈':'👁';
   $('mes').textContent=cur.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
   var m=cur.getFullYear()+'-'+pad(cur.getMonth()+1);
-  var all=tx.filter(function(t){return t.data.slice(0,7)===m});
+  var all=tx.filter(function(t){return t.data.slice(0,7)===m&&(vconta==='Todas'||(t.conta||'Pessoal')===vconta)});
   var tin=0,tout=0,by={};
   all.forEach(function(t){if(t.tipo==='entrada')tin+=t.valor;else{tout+=t.valor;by[t.cat]=(by[t.cat]||0)+t.valor}});
   $('tin').textContent=M(tin);$('tout').textContent=M(tout);$('saldo').textContent=M(tin-tout);
@@ -197,7 +213,7 @@ function render(){
     if(t.data!==last){ul.appendChild(el('div','day',dayLabel(t.data)));last=t.data}
     var c=info(t.tipo,t.cat),r=el('button','item'),ic=el('div','ico',c[1]),d=el('div','d');
     r.type='button';
-    d.appendChild(el('b','',t.desc||t.cat));d.appendChild(el('small','',t.cat));
+    d.appendChild(el('b','',t.desc||t.cat));d.appendChild(el('small','',t.cat+(vconta==='Todas'?' · '+(t.conta||'Pessoal'):'')+(t.fixId?' · 🔁':'')));
     var v=el('b',t.tipo==='entrada'?'in':'out',(t.tipo==='entrada'?'+ ':'− ')+M(t.valor));
     r.appendChild(ic);r.appendChild(d);r.appendChild(v);
     r.onclick=function(){openSheet(t)};
@@ -229,6 +245,8 @@ function openSheet(t){
   $('data').value=t?t.data:iso(new Date());
   $('desc').value=t?t.desc:'';
   selCat=t?t.cat:'';
+  selConta=t?(t.conta||'Pessoal'):(vconta!=='Todas'?vconta:(contas.indexOf(selConta)>-1?selConta:contas[0]));
+  repeat=false;$('rep').setAttribute('aria-pressed','false');$('rep').style.display=t?'none':'flex';cchips();
   setTipo(t?t.tipo:tipo,!!t);
   $('ov').classList.add('on');
   if(!t)setTimeout(function(){$('valor').focus()},120);
@@ -244,19 +262,23 @@ $('save').onclick=function(){
   var v=parseV($('valor').value),d=$('data').value;
   if(!(v>0)){alert('Informe um valor maior que zero.');$('valor').focus();return}
   if(!d){alert('Escolha a data.');return}
-  var o={id:editId||Date.now(),tipo:tipo,valor:Math.round(v*100)/100,data:d,cat:selCat,desc:$('desc').value.trim()};
+  var old=editId?tx.filter(function(z){return z.id===editId})[0]:null;
+  var o={id:editId||Date.now(),tipo:tipo,valor:Math.round(v*100)/100,data:d,cat:selCat,desc:$('desc').value.trim(),conta:selConta};
+  if(old&&old.fixId)o.fixId=old.fixId;
+  if(repeat&&!editId){var fid=Date.now()+1;o.fixId=fid;fixas.push({id:fid,tipo:tipo,valor:o.valor,cat:selCat,desc:o.desc,conta:selConta,dia:parseInt(d.slice(8,10),10),inicio:d.slice(0,7),skip:[]})}
   if(editId)tx=tx.map(function(z){return z.id===editId?o:z});else tx.push(o);
   save();closeSheet();
   cur=new Date(d+'T12:00:00');cur.setDate(1);render();
 };
 $('del').onclick=function(){
   var t=tx.filter(function(z){return z.id===editId})[0];if(!t)return;
+  if(t.fixId){var fx=fixas.filter(function(f){return f.id===t.fixId})[0];if(fx&&fx.skip.indexOf(t.data.slice(0,7))<0)fx.skip.push(t.data.slice(0,7))}
   removed=t;tx=tx.filter(function(z){return z.id!==editId});save();closeSheet();render();
   $('toast').classList.add('on');clearTimeout(tt);
   tt=setTimeout(function(){$('toast').classList.remove('on');removed=null},6000);
 };
 $('undo').onclick=function(){
-  if(removed){tx.push(removed);removed=null;save();render()}
+  if(removed){if(removed.fixId){var fy=fixas.filter(function(f){return f.id===removed.fixId})[0];if(fy)fy.skip=fy.skip.filter(function(m){return m!==removed.data.slice(0,7)})}tx.push(removed);removed=null;save();render()}
   $('toast').classList.remove('on');
 };
 
@@ -277,7 +299,7 @@ Array.prototype.forEach.call($('filtro').children,function(b){
 });
 
 $('exp').onclick=function(){
-  var b=new Blob([JSON.stringify(tx,null,1)],{type:'application/json'});
+  var b=new Blob([JSON.stringify({tx:tx,fixas:fixas,contas:contas},null,1)],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(b);
   a.download='financas-backup-'+iso(new Date())+'.json';a.click();
 };
@@ -287,13 +309,66 @@ $('file').onchange=function(e){
   var r=new FileReader();
   r.onload=function(){
     try{
-      var data=JSON.parse(r.result);
-      if(!Array.isArray(data))throw 0;
-      if(confirm('Isso substitui os dados atuais por '+data.length+' lançamentos do backup. Continuar?')){tx=data;save();render()}
+      var data=JSON.parse(r.result),nt=Array.isArray(data)?data:data.tx;
+      if(!Array.isArray(nt))throw 0;
+      if(confirm('Isso substitui os dados atuais por '+nt.length+' lançamentos do backup. Continuar?')){tx=nt;if(!Array.isArray(data)){fixas=data.fixas||[];contas=data.contas||contas}save();render()}
     }catch(err){alert('Arquivo de backup inválido.')}
   };
   r.readAsText(f);e.target.value='';
 };
+function ensureFixas(){
+  tx.forEach(function(t){var c=t.conta||'Pessoal';if(contas.indexOf(c)<0)contas.push(c)});
+  var lim=new Date();lim.setMonth(lim.getMonth()+12);
+  var ms=cur.getFullYear()+'-'+pad(cur.getMonth()+1),ch=false;
+  if(ms>lim.getFullYear()+'-'+pad(lim.getMonth()+1))return;
+  var dm=new Date(cur.getFullYear(),cur.getMonth()+1,0).getDate();
+  fixas.forEach(function(f){
+    if(ms<f.inicio||f.skip.indexOf(ms)>-1)return;
+    if(tx.some(function(t){return t.fixId===f.id&&t.data.slice(0,7)===ms}))return;
+    tx.push({id:Date.now()+Math.floor(Math.random()*1e6),tipo:f.tipo,valor:f.valor,data:ms+'-'+pad(Math.min(f.dia,dm)),cat:f.cat,desc:f.desc,conta:f.conta,fixId:f.id});ch=true;
+  });
+  if(ch)save();
+}
+function renderAccs(){
+  var g=$('accs');g.innerHTML='';
+  ['Todas'].concat(contas).forEach(function(c){
+    var b=el('button','',c);b.type='button';b.setAttribute('aria-pressed',c===vconta);
+    b.onclick=function(){vconta=c;render()};g.appendChild(b);
+  });
+  var p=el('button','','+ Conta');p.type='button';
+  p.onclick=function(){
+    var n=(prompt('Nome da nova conta (ex.: Cliente 1)')||'').trim();
+    if(!n)return;if(contas.indexOf(n)<0)contas.push(n);vconta=n;save();render();
+  };
+  g.appendChild(p);
+}
+function cchips(){
+  var g=$('cchips');g.innerHTML='';
+  contas.forEach(function(c){
+    var b=el('button','chip',c);b.type='button';b.setAttribute('aria-pressed',c===selConta);
+    b.onclick=function(){selConta=c;cchips()};g.appendChild(b);
+  });
+}
+$('rep').onclick=function(){repeat=!repeat;this.setAttribute('aria-pressed',repeat)};
+function renderFixas(){
+  var c=$('fixas');c.innerHTML='';
+  var l=fixas.filter(function(f){return vconta==='Todas'||f.conta===vconta});
+  if(!l.length){c.appendChild(el('div','empty','Nenhuma conta fixa. Ao lançar, ative “Repetir todo mês”.'));return}
+  l.forEach(function(f){
+    var ci=info(f.tipo,f.cat),r=el('button','item'),d=el('div','d');r.type='button';
+    d.appendChild(el('b','',f.desc||f.cat));d.appendChild(el('small','','Todo dia '+f.dia+' · '+f.conta));
+    r.appendChild(el('div','ico',ci[1]));r.appendChild(d);
+    r.appendChild(el('b',f.tipo==='entrada'?'in':'out',M(f.valor)));
+    r.onclick=function(){pararFixa(f)};c.appendChild(r);
+  });
+}
+function pararFixa(f){
+  if(!confirm('Parar de repetir “'+(f.desc||f.cat)+'”? O que já foi lançado continua; os meses futuros são removidos.'))return;
+  var hm=iso(new Date()).slice(0,7);
+  fixas=fixas.filter(function(z){return z.id!==f.id});
+  tx=tx.filter(function(t){return !(t.fixId===f.id&&t.data.slice(0,7)>hm)});
+  save();render();
+}
 render();
 </script>
 </body>
