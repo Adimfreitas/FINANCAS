@@ -1,0 +1,202 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Minhas Finanças</title>
+<style>
+:root{--bg:#EEF2F7;--card:#fff;--ink:#14213D;--mute:#5B6780;--line:#D9E0EA;--in:#16795A;--out:#C2410C;--brand:#14213D;--onbrand:#fff;
+box-sizing:border-box;padding:env(safe-area-inset-top,0) 0 env(safe-area-inset-bottom,0)}
+@media(prefers-color-scheme:dark){:root{--bg:#0F1626;--card:#18223A;--ink:#E8EDF7;--mute:#9AA6BF;--line:#2A3654;--in:#4CC79B;--out:#FF9A66;--brand:#E8EDF7;--onbrand:#0F1626}}
+*{box-sizing:inherit}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.45 "Avenir Next","Segoe UI",Roboto,system-ui,sans-serif}
+main{max-width:520px;margin:0 auto;padding:16px}
+button,input,select{font:inherit;color:inherit}
+.nav{display:flex;align-items:center;justify-content:space-between;margin-bottom:12px}
+.nav button{width:44px;height:44px;border:1px solid var(--line);background:var(--card);border-radius:50%;font-size:20px;cursor:pointer}
+.nav h1{font-size:18px;margin:0;font-weight:600;text-transform:capitalize}
+.saldo{background:var(--brand);color:var(--onbrand);border-radius:20px;padding:20px}
+.saldo small{opacity:.75}
+.saldo .v{font-size:38px;font-weight:700;letter-spacing:-.02em;line-height:1.15}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}
+.duo div{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px}
+.duo small{color:var(--mute);display:block}
+.duo b{font-size:18px}
+.in{color:var(--in)}.out{color:var(--out)}
+h2{font-size:15px;margin:22px 0 8px;color:var(--mute);font-weight:600}
+.cat{margin:8px 0}
+.cat .t{display:flex;justify-content:space-between;font-size:14px}
+.bar{height:8px;border-radius:4px;background:var(--line);margin-top:4px;overflow:hidden}
+.bar i{display:block;height:100%;background:var(--out);border-radius:4px}
+.form{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px;display:grid;gap:10px}
+.seg{display:grid;grid-template-columns:1fr 1fr;border:1px solid var(--line);border-radius:12px;overflow:hidden}
+.seg button{border:0;background:none;padding:10px;cursor:pointer;font-weight:600}
+.seg button[aria-pressed=true]{background:var(--brand);color:var(--onbrand)}
+.form input,.form select{width:100%;padding:11px;border:1px solid var(--line);border-radius:10px;background:var(--bg)}
+.row2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.add{border:0;background:var(--in);color:#fff;padding:13px;border-radius:12px;font-weight:700;cursor:pointer}
+:root:not([data-x]) .add{color:#fff}
+@media(prefers-color-scheme:dark){.add{color:#0F1626}}
+.item{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--line)}
+.item .d{flex:1;min-width:0}
+.item .d b{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.item .d small{color:var(--mute)}
+.item button{border:0;background:none;color:var(--mute);font-size:20px;width:36px;height:36px;cursor:pointer}
+.empty{color:var(--mute);padding:14px 0}
+.tools{display:flex;gap:10px;margin:22px 0 8px}
+.tools button{flex:1;padding:11px;border:1px solid var(--line);background:var(--card);border-radius:12px;cursor:pointer}
+.note{color:var(--mute);font-size:13px}
+:focus-visible{outline:3px solid var(--in);outline-offset:2px}
+</style>
+</head>
+<body>
+<main>
+  <div class="nav">
+    <button id="prev" aria-label="Mês anterior">‹</button>
+    <h1 id="mes"></h1>
+    <button id="next" aria-label="Próximo mês">›</button>
+  </div>
+
+  <section class="saldo">
+    <small>Saldo do mês</small>
+    <div class="v" id="saldo"></div>
+  </section>
+  <div class="duo">
+    <div><small>Entradas</small><b class="in" id="tin"></b></div>
+    <div><small>Saídas</small><b class="out" id="tout"></b></div>
+  </div>
+
+  <h2>Para onde foi o dinheiro</h2>
+  <div id="cats"></div>
+
+  <h2>Novo lançamento</h2>
+  <div class="form">
+    <div class="seg">
+      <button id="bsaida" aria-pressed="true">Saída</button>
+      <button id="bentrada" aria-pressed="false">Entrada</button>
+    </div>
+    <div class="row2">
+      <input id="valor" type="number" inputmode="decimal" step="0.01" min="0" placeholder="Valor (R$)" aria-label="Valor">
+      <input id="data" type="date" aria-label="Data">
+    </div>
+    <select id="cat" aria-label="Categoria"></select>
+    <input id="desc" type="text" placeholder="Descrição (opcional)" aria-label="Descrição">
+    <button class="add" id="add">Adicionar</button>
+  </div>
+
+  <h2>Lançamentos</h2>
+  <div id="lista"></div>
+
+  <div class="tools">
+    <button id="exp">Salvar backup</button>
+    <button id="imp">Restaurar backup</button>
+    <input id="file" type="file" accept=".json" hidden>
+  </div>
+  <p class="note">Seus dados ficam só neste aparelho. Salve um backup de vez em quando.</p>
+</main>
+
+<script>
+var K='financas-v1',tx=[],tipo='saida';
+try{tx=JSON.parse(localStorage.getItem(K))||[]}catch(e){tx=[]}
+function save(){try{localStorage.setItem(K,JSON.stringify(tx))}catch(e){}}
+var CATS={
+  saida:['Moradia','Alimentação','Transporte','Contas','Saúde','Lazer','Outros'],
+  entrada:['Salário','Serviços','Outros']
+};
+var cur=new Date();cur.setDate(1);
+var $=function(id){return document.getElementById(id)};
+var brl=function(n){return n.toLocaleString('pt-BR',{style:'currency',currency:'BRL'})};
+function hoje(){var d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
+function mk(){return cur.getFullYear()+'-'+String(cur.getMonth()+1).padStart(2,'0')}
+function el(tag,cls,txt){var e=document.createElement(tag);if(cls)e.className=cls;if(txt!==undefined)e.textContent=txt;return e}
+
+function fillCats(){
+  var s=$('cat');s.innerHTML='';
+  CATS[tipo].forEach(function(c){var o=el('option','',c);o.value=c;s.appendChild(o)});
+}
+function setTipo(t){
+  tipo=t;
+  $('bsaida').setAttribute('aria-pressed',t==='saida');
+  $('bentrada').setAttribute('aria-pressed',t==='entrada');
+  fillCats();
+}
+
+function render(){
+  $('mes').textContent=cur.toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+  var m=mk(),list=tx.filter(function(t){return t.data.slice(0,7)===m})
+    .sort(function(a,b){return b.data.localeCompare(a.data)||b.id-a.id});
+  var tin=0,tout=0,by={};
+  list.forEach(function(t){
+    if(t.tipo==='entrada')tin+=t.valor;
+    else{tout+=t.valor;by[t.cat]=(by[t.cat]||0)+t.valor}
+  });
+  $('tin').textContent=brl(tin);
+  $('tout').textContent=brl(tout);
+  $('saldo').textContent=brl(tin-tout);
+
+  var cats=$('cats');cats.innerHTML='';
+  var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
+  if(!keys.length)cats.appendChild(el('div','empty','Nenhuma saída neste mês.'));
+  keys.forEach(function(k){
+    var c=el('div','cat'),t=el('div','t'),b=el('div','bar'),i=el('i');
+    t.appendChild(el('span','',k));
+    t.appendChild(el('span','',brl(by[k])+' · '+Math.round(by[k]/tout*100)+'%'));
+    i.style.width=(by[k]/tout*100)+'%';
+    b.appendChild(i);c.appendChild(t);c.appendChild(b);cats.appendChild(c);
+  });
+
+  var ul=$('lista');ul.innerHTML='';
+  if(!list.length)ul.appendChild(el('div','empty','Sem lançamentos neste mês. Adicione o primeiro acima.'));
+  list.forEach(function(t){
+    var r=el('div','item'),d=el('div','d'),v=el('b',t.tipo==='entrada'?'in':'out',(t.tipo==='entrada'?'+ ':'− ')+brl(t.valor));
+    var dia=t.data.slice(8,10)+'/'+t.data.slice(5,7);
+    d.appendChild(el('b','',t.desc||t.cat));
+    d.appendChild(el('small','',dia+' · '+t.cat));
+    var x=el('button','','×');x.setAttribute('aria-label','Excluir lançamento');
+    x.onclick=function(){
+      if(confirm('Excluir este lançamento?')){tx=tx.filter(function(z){return z.id!==t.id});save();render()}
+    };
+    r.appendChild(d);r.appendChild(v);r.appendChild(x);ul.appendChild(r);
+  });
+}
+
+$('bsaida').onclick=function(){setTipo('saida')};
+$('bentrada').onclick=function(){setTipo('entrada')};
+$('prev').onclick=function(){cur.setMonth(cur.getMonth()-1);render()};
+$('next').onclick=function(){cur.setMonth(cur.getMonth()+1);render()};
+
+$('add').onclick=function(){
+  var v=parseFloat($('valor').value),d=$('data').value;
+  if(!(v>0)){alert('Informe um valor maior que zero.');$('valor').focus();return}
+  if(!d){alert('Escolha a data.');return}
+  tx.push({id:Date.now(),tipo:tipo,valor:Math.round(v*100)/100,data:d,cat:$('cat').value,desc:$('desc').value.trim()});
+  save();
+  $('valor').value='';$('desc').value='';
+  cur=new Date(d+'T12:00:00');cur.setDate(1);
+  render();
+};
+
+$('exp').onclick=function(){
+  var b=new Blob([JSON.stringify(tx,null,1)],{type:'application/json'});
+  var a=document.createElement('a');a.href=URL.createObjectURL(b);
+  a.download='financas-backup-'+hoje()+'.json';a.click();
+};
+$('imp').onclick=function(){$('file').click()};
+$('file').onchange=function(e){
+  var f=e.target.files[0];if(!f)return;
+  var r=new FileReader();
+  r.onload=function(){
+    try{
+      var data=JSON.parse(r.result);
+      if(!Array.isArray(data))throw 0;
+      if(confirm('Isso substitui os dados atuais por '+data.length+' lançamentos do backup. Continuar?')){tx=data;save();render()}
+    }catch(err){alert('Arquivo de backup inválido.')}
+  };
+  r.readAsText(f);e.target.value='';
+};
+
+$('data').value=hoje();
+fillCats();render();
+</script>
+</body>
+</html>
