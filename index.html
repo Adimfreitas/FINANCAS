@@ -82,6 +82,29 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
 .rep{display:flex;align-items:center;margin-top:14px;padding:12px;border:1px solid var(--line);border-radius:12px;width:100%;background:var(--bg);text-align:left}
 .rep[aria-pressed=true]{border-color:var(--in);box-shadow:inset 0 0 0 1px var(--in)}
 .rep small{display:block;color:var(--mute)}
+.busca{width:100%;padding:11px 14px;border:1px solid var(--line);border-radius:12px;background:var(--card);margin-bottom:10px}
+.grid2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.grid2 button{padding:13px;border:1px solid var(--line);background:var(--card);border-radius:12px}
+.bar{height:6px;border-radius:3px;background:var(--line);margin-top:5px;overflow:hidden}.bar i{display:block;height:100%}
+.yr{display:flex;gap:4px;align-items:flex-end}
+.col{flex:1;display:flex;flex-direction:column;align-items:center;cursor:pointer}
+.bs{height:96px;display:flex;align-items:flex-end;gap:2px;width:100%}
+.bs i{flex:1;border-radius:3px 3px 0 0;min-height:2px}
+.col small{color:var(--mute);font-size:11px}
+.aviso{margin-top:14px}
+.ar{display:flex;gap:10px;align-items:center;padding:8px 0;font-size:14px}
+.ar span{flex:1;min-width:0}
+.ar button{border:0;background:var(--in);color:var(--onin);border-radius:10px;padding:7px 12px;font-weight:700}
+#parc{display:none;margin-top:6px}
+.lock{position:fixed;inset:0;background:var(--bg);z-index:60;display:none;align-items:center;justify-content:center}
+.lock.on{display:flex}
+.lk{text-align:center;width:min(320px,90%)}
+.dots{display:flex;gap:14px;justify-content:center;margin:20px 0}
+.dots i{width:14px;height:14px;border-radius:50%;border:2px solid var(--mute)}
+.dots i.f{background:var(--ink);border-color:var(--ink)}
+.pad{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.pad button{height:64px;border-radius:50%;border:1px solid var(--line);background:var(--card);font-size:24px}
+.lk .lnk{border:0;background:none;color:var(--in);font-weight:600;margin-top:14px;display:none}
 :focus-visible{outline:3px solid var(--in);outline-offset:2px}
 </style>
 </head>
@@ -98,16 +121,25 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
     <button class="ib" id="next" aria-label="Próximo mês">›</button>
   </div>
 
-  <section class="saldo"><small>Saldo do mês</small><div class="v" id="saldo"></div></section>
+  <section class="saldo"><small>Saldo do mês</small><div class="v" id="saldo"></div><small id="apagar"></small></section>
   <div class="duo">
     <div><small>Entradas</small><b class="in" id="tin"></b></div>
     <div><small>Saídas</small><b class="out" id="tout"></b></div>
   </div>
 
+  <div id="aviso"></div>
+
   <h2>Para onde foi o dinheiro</h2>
   <div class="card" id="chartcard"></div>
 
+  <h2>Metas do mês (toque para definir)</h2>
+  <div class="card" id="metas"></div>
+
+  <h2 id="anotit"></h2>
+  <div class="card" id="ano"></div>
+
   <h2>Lançamentos</h2>
+  <input id="busca" class="busca" type="search" placeholder="🔍 Buscar em todos os meses" aria-label="Buscar">
   <div class="seg" id="filtro">
     <button data-f="tudo" aria-pressed="true">Tudo</button>
     <button data-f="entrada" aria-pressed="false">Entradas</button>
@@ -118,12 +150,17 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
   <h2>Contas fixas (todo mês)</h2>
   <div class="card" id="fixas"></div>
 
-  <div class="tools">
-    <button id="exp">Salvar backup</button>
-    <button id="imp">Restaurar backup</button>
+  <h2>Ajustes</h2>
+  <div class="grid2">
+    <button id="nuv">☁️ Nuvem</button>
+    <button id="csv">📊 Planilha (CSV)</button>
+    <button id="exp">💾 Salvar backup</button>
+    <button id="imp">📂 Restaurar backup</button>
+    <button id="pinb">🔒 Senha (PIN)</button>
+    <button id="bio">Face ID</button>
     <input id="file" type="file" accept=".json" hidden>
   </div>
-  <p class="note">Seus dados ficam só neste aparelho. Salve um backup de vez em quando.</p>
+  <p class="note" id="nota"></p>
 </main>
 
 <div class="fab"><button id="novo">+ Novo lançamento</button></div>
@@ -145,20 +182,37 @@ h2{font-size:15px;margin:24px 0 10px;color:var(--mute);font-weight:600}
     <input id="data" type="date">
     <label for="desc">Descrição (opcional)</label>
     <input id="desc" type="text" placeholder="Ex.: mercado, aluguel, vídeo da empresa" autocomplete="off">
-    <button class="rep" id="rep" type="button" aria-pressed="false"><span>🔁 Repetir todo mês<small>Para aluguel, internet, parcelas…</small></span></button>
+    <div class="seg" id="modo" style="margin-top:14px">
+      <button data-m="unica" aria-pressed="true">Só uma vez</button>
+      <button data-m="mensal" aria-pressed="false">🔁 Todo mês</button>
+      <button data-m="parc" aria-pressed="false">💳 Parcelado</button>
+    </div>
+    <div id="parc"><label for="nparc">Número de parcelas (o valor acima é o de cada parcela)</label><input id="nparc" type="number" min="2" max="48" value="2" inputmode="numeric"></div>
+    <button class="rep" id="pg" type="button" aria-pressed="true"><span>✅ Já foi pago / recebido<small>Desligue para deixar como pendente (conta a pagar)</small></span></button>
     <button class="save" id="save">Salvar</button>
     <button class="del" id="del">Excluir lançamento</button>
   </div>
 </div>
+<div class="ov" id="nv"><div class="sheet">
+  <div class="sh"><b>☁️ Nuvem (GitHub)</b><button class="ib" id="nvx" aria-label="Fechar">✕</button></div>
+  <p class="note" id="nvs"></p>
+  <button class="save" id="nvup">Enviar para a nuvem</button>
+  <button class="del" id="nvdn" style="color:var(--ink)">Baixar da nuvem (substitui este aparelho)</button>
+  <button class="del" id="nvtk">Trocar token</button>
+</div></div>
+<div class="lock" id="lock"><div class="lk"><b style="font-size:20px">🔒 Finanças</b><div class="dots" id="dots"></div><p class="note" id="lmsg"></p><div class="pad" id="pad"></div><button class="lnk" id="fid">Usar Face ID</button><button class="lnk" id="lcan">Cancelar</button></div></div>
 <div class="toast" id="toast"><span>Lançamento excluído</span><button id="undo">Desfazer</button></div>
 
 <script>
-var K='financas-v1',KH='financas-hide',tx=[],hide=false,tipo='saida',selCat='',editId=null,filt='tudo',removed=null,tt=null,KF='financas-fixas',KA='financas-contas',fixas=[],contas=['Pessoal','Empresa'],vconta='Todas',selConta='Pessoal',repeat=false;
+var K='financas-v1',KH='financas-hide',tx=[],hide=false,tipo='saida',selCat='',editId=null,filt='tudo',removed=null,tt=null,KF='financas-fixas',KA='financas-contas',fixas=[],contas=['Pessoal','Empresa'],vconta='Todas',selConta='Pessoal',repeat=false,KM='financas-metas',KG='financas-nuvem',KP='financas-pin',KB='financas-bio',metas={},cloud={tok:'',id:'',last:''},pin=null,bio='',q='',mode='unica',pago=true,hiddenAt=0,buf='',pinMode='unlock',tmp='';
 try{tx=JSON.parse(localStorage.getItem(K))||[]}catch(e){tx=[]}
 try{hide=localStorage.getItem(KH)==='1'}catch(e){}
 try{fixas=JSON.parse(localStorage.getItem(KF))||[]}catch(e){fixas=[]}
 try{contas=JSON.parse(localStorage.getItem(KA))||contas}catch(e){}
-function save(){try{localStorage.setItem(K,JSON.stringify(tx));localStorage.setItem(KF,JSON.stringify(fixas));localStorage.setItem(KA,JSON.stringify(contas))}catch(e){}}
+function ls(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}
+function lg(k,d){try{return JSON.parse(localStorage.getItem(k))||d}catch(e){return d}}
+metas=lg(KM,{});cloud=lg(KG,cloud);pin=lg(KP,null);bio=lg(KB,'');
+function save(){try{localStorage.setItem(K,JSON.stringify(tx));localStorage.setItem(KF,JSON.stringify(fixas));localStorage.setItem(KA,JSON.stringify(contas));localStorage.setItem(KM,JSON.stringify(metas))}catch(e){}}
 var CATS={
   saida:[['Moradia','🏠','#5B8DEF'],['Alimentação','🍽️','#F59E0B'],['Transporte','🚗','#8B5CF6'],['Contas','💡','#14B8A6'],['Saúde','🩺','#EF4444'],['Lazer','🎉','#EC4899'],['Outros','📦','#94A3B8']],
   entrada:[['Salário','💼','#16795A'],['Serviços','🎬','#0EA5E9'],['Outros','💰','#94A3B8']]
@@ -184,8 +238,9 @@ function render(){
   var m=cur.getFullYear()+'-'+pad(cur.getMonth()+1);
   var all=tx.filter(function(t){return t.data.slice(0,7)===m&&(vconta==='Todas'||(t.conta||'Pessoal')===vconta)});
   var tin=0,tout=0,by={};
-  all.forEach(function(t){if(t.tipo==='entrada')tin+=t.valor;else{tout+=t.valor;by[t.cat]=(by[t.cat]||0)+t.valor}});
-  $('tin').textContent=M(tin);$('tout').textContent=M(tout);$('saldo').textContent=M(tin-tout);
+  var pend=0;all.forEach(function(t){if(t.pago===false){if(t.tipo==='saida')pend+=t.valor;return}if(t.tipo==='entrada')tin+=t.valor;else{tout+=t.valor;by[t.cat]=(by[t.cat]||0)+t.valor}});
+  $('apagar').textContent=pend?'A pagar neste mês: '+M(pend):'';
+  $('tin').textContent=M(tin);$('tout').textContent=M(tout);$('saldo').textContent=M(tin-tout);renderMetas(by);renderAno();renderAviso();
 
   var cc=$('chartcard');cc.innerHTML='';
   var keys=Object.keys(by).sort(function(a,b){return by[b]-by[a]});
@@ -204,7 +259,8 @@ function render(){
     dn.appendChild(inn);row.appendChild(dn);row.appendChild(lg);cc.appendChild(row);
   }
 
-  var list=all.filter(function(t){return filt==='tudo'||t.tipo===filt})
+  var base=q?tx.filter(function(t){return (vconta==='Todas'||(t.conta||'Pessoal')===vconta)&&((t.desc||'')+' '+t.cat+' '+(t.conta||'Pessoal')).toLowerCase().indexOf(q)>-1}):all;
+  var list=base.filter(function(t){return filt==='tudo'||t.tipo===filt})
     .sort(function(a,b){return b.data.localeCompare(a.data)||b.id-a.id});
   var ul=$('lista');ul.innerHTML='';
   if(!list.length)ul.appendChild(el('div','empty','Nada por aqui. Toque em “+ Novo lançamento”.'));
@@ -213,10 +269,10 @@ function render(){
     if(t.data!==last){ul.appendChild(el('div','day',dayLabel(t.data)));last=t.data}
     var c=info(t.tipo,t.cat),r=el('button','item'),ic=el('div','ico',c[1]),d=el('div','d');
     r.type='button';
-    d.appendChild(el('b','',t.desc||t.cat));d.appendChild(el('small','',t.cat+(vconta==='Todas'?' · '+(t.conta||'Pessoal'):'')+(t.fixId?' · 🔁':'')));
+    d.appendChild(el('b','',t.desc||t.cat));d.appendChild(el('small','',t.cat+(vconta==='Todas'?' · '+(t.conta||'Pessoal'):'')+(t.fixId?' · 🔁':'')+(t.pago===false?' · ⏳ pendente':'')));
     var v=el('b',t.tipo==='entrada'?'in':'out',(t.tipo==='entrada'?'+ ':'− ')+M(t.valor));
     r.appendChild(ic);r.appendChild(d);r.appendChild(v);
-    r.onclick=function(){openSheet(t)};
+    if(t.pago===false)r.style.opacity='.72';r.onclick=function(){openSheet(t)};
     ul.appendChild(r);
   });
 }
@@ -246,7 +302,7 @@ function openSheet(t){
   $('desc').value=t?t.desc:'';
   selCat=t?t.cat:'';
   selConta=t?(t.conta||'Pessoal'):(vconta!=='Todas'?vconta:(contas.indexOf(selConta)>-1?selConta:contas[0]));
-  repeat=false;$('rep').setAttribute('aria-pressed','false');$('rep').style.display=t?'none':'flex';cchips();
+  mode='unica';pago=t?t.pago!==false:true;$('nparc').value=2;setModo();$('modo').style.display=t?'none':'grid';$('pg').setAttribute('aria-pressed',pago);cchips();
   setTipo(t?t.tipo:tipo,!!t);
   $('ov').classList.add('on');
   if(!t)setTimeout(function(){$('valor').focus()},120);
@@ -263,10 +319,18 @@ $('save').onclick=function(){
   if(!(v>0)){alert('Informe um valor maior que zero.');$('valor').focus();return}
   if(!d){alert('Escolha a data.');return}
   var old=editId?tx.filter(function(z){return z.id===editId})[0]:null;
-  var o={id:editId||Date.now(),tipo:tipo,valor:Math.round(v*100)/100,data:d,cat:selCat,desc:$('desc').value.trim(),conta:selConta};
+  var o={id:editId||Date.now(),tipo:tipo,valor:Math.round(v*100)/100,data:d,cat:selCat,desc:$('desc').value.trim(),conta:selConta,pago:pago};
   if(old&&old.fixId)o.fixId=old.fixId;
-  if(repeat&&!editId){var fid=Date.now()+1;o.fixId=fid;fixas.push({id:fid,tipo:tipo,valor:o.valor,cat:selCat,desc:o.desc,conta:selConta,dia:parseInt(d.slice(8,10),10),inicio:d.slice(0,7),skip:[]})}
-  if(editId)tx=tx.map(function(z){return z.id===editId?o:z});else tx.push(o);
+  if(mode==='mensal'&&!editId){var fid=Date.now()+1;o.fixId=fid;fixas.push({id:fid,tipo:tipo,valor:o.valor,cat:selCat,desc:o.desc,conta:selConta,dia:parseInt(d.slice(8,10),10),inicio:d.slice(0,7),skip:[]})}
+  if(editId)tx=tx.map(function(z){return z.id===editId?o:z});
+  else if(mode==='parc'){
+    var n=Math.max(2,Math.min(48,parseInt($('nparc').value,10)||2)),b0=new Date(d+'T12:00:00'),pid=Date.now();
+    for(var i=0;i<n;i++){
+      var dt=new Date(b0.getFullYear(),b0.getMonth()+i,1),dm2=new Date(dt.getFullYear(),dt.getMonth()+1,0).getDate();
+      dt.setDate(Math.min(b0.getDate(),dm2));
+      var pc=JSON.parse(JSON.stringify(o));pc.id=pid+i;pc.data=iso(dt);pc.desc=(o.desc||o.cat)+' ('+(i+1)+'/'+n+')';pc.pago=i===0?pago:false;tx.push(pc);
+    }
+  }else tx.push(o);
   save();closeSheet();
   cur=new Date(d+'T12:00:00');cur.setDate(1);render();
 };
@@ -299,7 +363,7 @@ Array.prototype.forEach.call($('filtro').children,function(b){
 });
 
 $('exp').onclick=function(){
-  var b=new Blob([JSON.stringify({tx:tx,fixas:fixas,contas:contas},null,1)],{type:'application/json'});
+  var b=new Blob([JSON.stringify(dump(),null,1)],{type:'application/json'});
   var a=document.createElement('a');a.href=URL.createObjectURL(b);
   a.download='financas-backup-'+iso(new Date())+'.json';a.click();
 };
@@ -311,7 +375,7 @@ $('file').onchange=function(e){
     try{
       var data=JSON.parse(r.result),nt=Array.isArray(data)?data:data.tx;
       if(!Array.isArray(nt))throw 0;
-      if(confirm('Isso substitui os dados atuais por '+nt.length+' lançamentos do backup. Continuar?')){tx=nt;if(!Array.isArray(data)){fixas=data.fixas||[];contas=data.contas||contas}save();render()}
+      if(confirm('Isso substitui os dados atuais por '+nt.length+' lançamentos do backup. Continuar?')){apply(Array.isArray(data)?{tx:data}:data)}
     }catch(err){alert('Arquivo de backup inválido.')}
   };
   r.readAsText(f);e.target.value='';
@@ -325,7 +389,7 @@ function ensureFixas(){
   fixas.forEach(function(f){
     if(ms<f.inicio||f.skip.indexOf(ms)>-1)return;
     if(tx.some(function(t){return t.fixId===f.id&&t.data.slice(0,7)===ms}))return;
-    tx.push({id:Date.now()+Math.floor(Math.random()*1e6),tipo:f.tipo,valor:f.valor,data:ms+'-'+pad(Math.min(f.dia,dm)),cat:f.cat,desc:f.desc,conta:f.conta,fixId:f.id});ch=true;
+    tx.push({id:Date.now()+Math.floor(Math.random()*1e6),tipo:f.tipo,valor:f.valor,data:ms+'-'+pad(Math.min(f.dia,dm)),cat:f.cat,desc:f.desc,conta:f.conta,fixId:f.id,pago:ms+'-'+pad(Math.min(f.dia,dm))<iso(new Date())});ch=true;
   });
   if(ch)save();
 }
@@ -349,7 +413,12 @@ function cchips(){
     b.onclick=function(){selConta=c;cchips()};g.appendChild(b);
   });
 }
-$('rep').onclick=function(){repeat=!repeat;this.setAttribute('aria-pressed',repeat)};
+function setModo(){
+  Array.prototype.forEach.call($('modo').children,function(b){b.setAttribute('aria-pressed',b.getAttribute('data-m')===mode)});
+  $('parc').style.display=mode==='parc'?'block':'none';
+}
+Array.prototype.forEach.call($('modo').children,function(b){b.onclick=function(){mode=b.getAttribute('data-m');setModo()}});
+$('pg').onclick=function(){pago=!pago;this.setAttribute('aria-pressed',pago)};
 function renderFixas(){
   var c=$('fixas');c.innerHTML='';
   var l=fixas.filter(function(f){return vconta==='Todas'||f.conta===vconta});
@@ -369,6 +438,172 @@ function pararFixa(f){
   tx=tx.filter(function(t){return !(t.fixId===f.id&&t.data.slice(0,7)>hm)});
   save();render();
 }
+function dump(){return {tx:tx,fixas:fixas,contas:contas,metas:metas}}
+function apply(d){tx=d.tx||[];if(d.fixas)fixas=d.fixas;if(d.contas)contas=d.contas;if(d.metas)metas=d.metas;save();render()}
+
+function renderMetas(by){
+  var c=$('metas');c.innerHTML='';
+  CATS.saida.forEach(function(ci){
+    var k=ci[0],g=metas[k]||0,sp=by[k]||0,r=el('button','item'),d=el('div','d');r.type='button';
+    d.appendChild(el('b','',k));
+    d.appendChild(el('small','',g?M(sp)+' de '+M(g):'Sem meta'));
+    if(g){var pc=sp/g*100,bar=el('div','bar'),i=el('i');i.style.width=Math.min(100,pc)+'%';i.style.background=pc>=100?'var(--out)':pc>=80?'#F59E0B':'var(--in)';bar.appendChild(i);d.appendChild(bar)}
+    r.appendChild(el('div','ico',ci[1]));r.appendChild(d);
+    r.onclick=function(){
+      var v=prompt('Meta mensal para '+k+' (R$). Deixe vazio para remover.',g||'');
+      if(v===null)return;var n=parseV(v);if(n>0)metas[k]=n;else delete metas[k];save();render();
+    };
+    c.appendChild(r);
+  });
+}
+function renderAno(){
+  var c=$('ano'),y=cur.getFullYear(),a=[],b=[],i;$('anotit').textContent='Resumo de '+y+' (toque no mês para abrir)';
+  for(i=0;i<12;i++){a.push(0);b.push(0)}
+  tx.forEach(function(t){
+    if(t.pago===false||t.data.slice(0,4)!==String(y))return;
+    if(vconta!=='Todas'&&(t.conta||'Pessoal')!==vconta)return;
+    var k=parseInt(t.data.slice(5,7),10)-1;if(t.tipo==='entrada')a[k]+=t.valor;else b[k]+=t.valor;
+  });
+  var mx=Math.max.apply(null,a.concat(b).concat([1])),w=el('div','yr'),L='JFMAMJJASOND';
+  for(i=0;i<12;i++)(function(k){
+    var col=el('div','col'),bs=el('div','bs'),x=el('i'),z=el('i');
+    x.style.height=Math.round(a[k]/mx*92)+'px';x.style.background='var(--in)';
+    z.style.height=Math.round(b[k]/mx*92)+'px';z.style.background='var(--out)';
+    bs.appendChild(x);bs.appendChild(z);col.appendChild(bs);col.appendChild(el('small','',L[k]));
+    col.onclick=function(){cur=new Date(y,k,1);render()};w.appendChild(col);
+  })(i);
+  var ta=a.reduce(function(p,n){return p+n},0),tb=b.reduce(function(p,n){return p+n},0);
+  c.innerHTML='';c.appendChild(w);
+  c.appendChild(el('p','note','Entradas '+M(ta)+' · Saídas '+M(tb)+' · Saldo '+M(ta-tb)));
+}
+function renderAviso(){
+  var c=$('aviso');c.innerHTML='';
+  var h=iso(new Date()),l=new Date();l.setDate(l.getDate()+7);var lim=iso(l);
+  var p=tx.filter(function(t){return t.pago===false&&t.data<=lim&&(vconta==='Todas'||(t.conta||'Pessoal')===vconta)})
+    .sort(function(a,b){return a.data.localeCompare(b.data)}).slice(0,4);
+  if(!p.length)return;
+  var box=el('div','card aviso');box.appendChild(el('b','','⏰ Pendentes (vencidos ou em até 7 dias)'));
+  p.forEach(function(t){
+    var r=el('div','ar'),late=t.data<h,s=el('span',late?'out':'',(t.desc||t.cat)+' · '+(late?'atrasado':'vence '+t.data.slice(8,10)+'/'+t.data.slice(5,7)));
+    var bt=el('button','',t.tipo==='entrada'?'Recebi':'Paguei');bt.type='button';
+    bt.onclick=function(){t.pago=true;save();render()};
+    r.appendChild(s);r.appendChild(el('b','',M(t.valor)));r.appendChild(bt);box.appendChild(r);
+  });
+  c.appendChild(box);
+}
+$('busca').oninput=function(){q=this.value.trim().toLowerCase();render()};
+
+$('csv').onclick=function(){
+  var rows=[['Data','Tipo','Conta','Categoria','Descrição','Valor','Situação']];
+  tx.slice().sort(function(a,b){return a.data.localeCompare(b.data)}).forEach(function(t){
+    rows.push([t.data.split('-').reverse().join('/'),t.tipo==='entrada'?'Entrada':'Saída',t.conta||'Pessoal',t.cat,t.desc||'',String(t.valor).replace('.',','),t.pago===false?'Pendente':'Pago']);
+  });
+  var csv='\ufeff'+rows.map(function(r){return r.map(function(x){return '"'+String(x).replace(/"/g,'""')+'"'}).join(';')}).join('\r\n');
+  var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([csv],{type:'text/csv'}));a.download='financas-'+iso(new Date())+'.csv';a.click();
+};
+
+/* ---- Nuvem (GitHub Gist privado) ---- */
+var GH='https://api.github.com/gists';
+function nvs(){$('nvs').textContent=(cloud.tok?'Token salvo neste aparelho. ':'Falta o token do GitHub. ')+(cloud.last?'Último envio: '+cloud.last:'Nada enviado ainda.')}
+function tok(){
+  if(!cloud.tok){var t=(prompt('Cole o token do GitHub (tipo classic, só com a permissão “gist”)')||'').trim();if(t){cloud.tok=t;ls(KG,cloud);nvs()}}
+  return cloud.tok;
+}
+function gh(url,opt){
+  opt.headers={'Authorization':'Bearer '+cloud.tok,'Accept':'application/vnd.github+json'};
+  return fetch(url,opt).then(function(r){if(!r.ok)throw r.status;return r.json()});
+}
+function achar(){
+  if(cloud.id)return Promise.resolve(cloud.id);
+  return gh(GH+'?per_page=100',{}).then(function(l){
+    var g=l.filter(function(x){return x.files&&x.files['financas.json']})[0];
+    if(g){cloud.id=g.id;ls(KG,cloud)}return cloud.id||'';
+  });
+}
+$('nuv').onclick=function(){nvs();$('nv').classList.add('on')};
+$('nvx').onclick=function(){$('nv').classList.remove('on')};
+$('nvup').onclick=function(){
+  if(!tok())return;
+  var f={'financas.json':{content:JSON.stringify(dump())}};
+  achar().then(function(id){
+    return id?gh(GH+'/'+id,{method:'PATCH',body:JSON.stringify({files:f})}):gh(GH,{method:'POST',body:JSON.stringify({description:'Finanças (backup)',public:false,files:f})});
+  }).then(function(j){cloud.id=j.id;cloud.last=new Date().toLocaleString('pt-BR');ls(KG,cloud);nvs();alert('Enviado ✓')})
+  .catch(function(){alert('Não consegui enviar. Confira o token (permissão gist) e a internet.')});
+};
+$('nvdn').onclick=function(){
+  if(!tok())return;
+  achar().then(function(id){
+    if(!id){alert('Ainda não há nada na nuvem. Envie primeiro.');return}
+    return gh(GH+'/'+id,{}).then(function(j){
+      var d=JSON.parse(j.files['financas.json'].content);
+      if(confirm('Substituir os dados deste aparelho pelos da nuvem ('+(d.tx||[]).length+' lançamentos)?')){apply(d);$('nv').classList.remove('on')}
+    });
+  }).catch(function(){alert('Não consegui baixar. Confira o token e a internet.')});
+};
+$('nvtk').onclick=function(){cloud.tok='';ls(KG,cloud);tok();nvs()};
+
+/* ---- Bloqueio com PIN e Face ID ---- */
+async function sha(x){
+  var b=await crypto.subtle.digest('SHA-256',new TextEncoder().encode((pin&&pin.salt||'')+x));
+  return Array.from(new Uint8Array(b)).map(function(n){return n.toString(16).padStart(2,'0')}).join('');
+}
+function dots(){var d=$('dots');d.innerHTML='';for(var i=0;i<4;i++)d.appendChild(el('i',i<buf.length?'f':''))}
+function showLock(m){
+  pinMode=m;buf='';dots();$('lock').classList.add('on');
+  $('lmsg').textContent=m==='unlock'?'Digite seu PIN':m==='set1'?'Crie um PIN de 4 dígitos':'Repita o PIN';
+  $('lcan').style.display=m==='unlock'?'none':'inline';
+  $('fid').style.display=(m==='unlock'&&bio)?'inline':'none';
+}
+async function key(k){
+  if(k==='⌫'){buf=buf.slice(0,-1);dots();return}
+  if(buf.length>=4)return;buf+=k;dots();if(buf.length<4)return;
+  var v=buf;
+  if(pinMode==='unlock'){
+    if(await sha(v)===pin.hash)$('lock').classList.remove('on');
+    else{$('lmsg').textContent='PIN incorreto';buf='';setTimeout(dots,200)}
+  }else if(pinMode==='set1'){tmp=v;showLock('set2')}
+  else if(v===tmp){pin={salt:Math.random().toString(36).slice(2)};pin.hash=await sha(v);ls(KP,pin);$('lock').classList.remove('on');nota();alert('PIN definido ✓')}
+  else{showLock('set1');$('lmsg').textContent='Não conferiu. Crie de novo'}
+}
+(function(){
+  var p=$('pad');
+  ['1','2','3','4','5','6','7','8','9','','0','⌫'].forEach(function(k){
+    var b=el('button','',k);b.type='button';if(!k)b.style.visibility='hidden';b.onclick=function(){key(k)};p.appendChild(b);
+  });
+})();
+$('lcan').onclick=function(){$('lock').classList.remove('on')};
+$('pinb').onclick=function(){
+  if(!pin){showLock('set1');return}
+  if(confirm('Você já tem PIN. Quer trocá-lo? (Cancelar para ver a opção de remover)'))showLock('set1');
+  else if(confirm('Remover o PIN?')){pin=null;bio='';try{localStorage.removeItem(KP);localStorage.removeItem(KB)}catch(e){}nota()}
+};
+async function bioOn(){
+  try{
+    var c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rp:{name:'Finanças'},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'usuario',displayName:'Finanças'},pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required'},timeout:60000}});
+    bio=btoa(String.fromCharCode.apply(null,new Uint8Array(c.rawId)));ls(KB,bio);nota();alert('Face ID ativado ✓');
+  }catch(e){alert('Não foi possível ativar o Face ID neste aparelho. O PIN continua funcionando.')}
+}
+async function bioUnlock(){
+  try{
+    var id=Uint8Array.from(atob(bio),function(x){return x.charCodeAt(0)});
+    await navigator.credentials.get({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),allowCredentials:[{type:'public-key',id:id}],userVerification:'required',timeout:60000}});
+    $('lock').classList.remove('on');
+  }catch(e){}
+}
+$('fid').onclick=bioUnlock;
+$('bio').onclick=function(){
+  if(!pin){alert('Defina um PIN primeiro.');return}
+  if(bio){if(confirm('Desativar o Face ID?')){bio='';try{localStorage.removeItem(KB)}catch(e){}nota()}}
+  else bioOn();
+};
+function nota(){$('nota').textContent=(pin?'🔒 PIN ativo'+(bio?' + Face ID. ':'. '):'Sem senha. ')+'Os dados ficam neste aparelho: use a Nuvem ou o backup para não perdê-los.'}
+document.addEventListener('visibilitychange',function(){
+  if(document.hidden)hiddenAt=Date.now();
+  else if(pin&&Date.now()-hiddenAt>30000&&!$('lock').classList.contains('on'))showLock('unlock');
+});
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').catch(function(){});
+if(pin)showLock('unlock');
+nota();nvs();
 render();
 </script>
 </body>
